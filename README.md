@@ -114,13 +114,7 @@ await req.reply() // Rejects with the code TIMEOUT if no reply arrives within 5 
 
 On the answering side, `req.signal` is an `AbortSignal` that aborts when the peer cancels the request, with the `message`, `code` and `errno` it cancelled with. It also aborts when the session ends while the handler still runs, with the error it ended with, even if the handler has already replied. Events have a `signal` too, which only aborts when the session ends. Once the peer has cancelled the request, its streams are destroyed with that error, `reply()` sends nothing, and an error thrown by the handler is not sent either.
 
-`RPC` does not create signals on its own. Pass an `AbortController` class as the `AbortController` option, such as the one from [`bare-abort-controller`](https://github.com/holepunchto/bare-abort-controller). Without it, `req.signal` is `null`.
-
 ```js
-const AbortController = require('bare-abort-controller')
-
-const rpc = new RPC(stream, router, { AbortController })
-
 router.respond(1, async (req, data) => {
   return await search(data, { signal: req.signal })
 })

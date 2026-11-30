@@ -998,19 +998,15 @@ test('cancel frame encodes to fixed bytes', (t) => {
 test('cancel aborts the handler and rejects the reply', async (t) => {
   t.plan(3)
 
-  const rpc = new RPC(
-    new PassThrough(),
-    (req) => {
-      req.signal.addEventListener('abort', () => {
-        t.is(req.signal.reason.code, 'CANCELLED')
+  const rpc = new RPC(new PassThrough(), (req) => {
+    req.signal.addEventListener('abort', () => {
+      t.is(req.signal.reason.code, 'CANCELLED')
 
-        req.reply('late')
+      req.reply('late')
 
-        t.ok(rpc.idle)
-      })
-    },
-    { AbortController }
-  )
+      t.ok(rpc.idle)
+    })
+  })
 
   const req = rpc.request(42)
   req.send('ping')
@@ -1022,13 +1018,9 @@ test('cancel aborts the handler and rejects the reply', async (t) => {
 test('timeout cancels the request', async (t) => {
   t.plan(2)
 
-  const rpc = new RPC(
-    new PassThrough(),
-    (req) => {
-      req.signal.addEventListener('abort', () => t.is(req.signal.reason.code, 'TIMEOUT'))
-    },
-    { AbortController }
-  )
+  const rpc = new RPC(new PassThrough(), (req) => {
+    req.signal.addEventListener('abort', () => t.is(req.signal.reason.code, 'TIMEOUT'))
+  })
 
   const req = rpc.request(42, { timeout: 10 })
   req.send('ping')
@@ -1042,18 +1034,14 @@ test('aborting the signal cancels the request with its reason', async (t) => {
   const reason = new Error('Gave up')
   reason.code = 'GAVE_UP'
 
-  const rpc = new RPC(
-    new PassThrough(),
-    (req) => {
-      req.signal.addEventListener('abort', () => {
-        t.is(req.signal.reason.message, 'Gave up')
-        t.is(req.signal.reason.code, 'GAVE_UP')
-      })
+  const rpc = new RPC(new PassThrough(), (req) => {
+    req.signal.addEventListener('abort', () => {
+      t.is(req.signal.reason.message, 'Gave up')
+      t.is(req.signal.reason.code, 'GAVE_UP')
+    })
 
-      controller.abort(reason)
-    },
-    { AbortController }
-  )
+    controller.abort(reason)
+  })
 
   const controller = new AbortController()
 
@@ -1119,18 +1107,14 @@ test('cancel before send releases a response stream the peer was told of', async
 test('destroying the response stream before the answer cancels the request', (t) => {
   t.plan(2)
 
-  const rpc = new RPC(
-    new PassThrough(),
-    (req) => {
-      req.signal.addEventListener('abort', () => {
-        t.is(req.signal.reason.code, 'CANCELLED')
-        t.ok(rpc.idle)
-      })
+  const rpc = new RPC(new PassThrough(), (req) => {
+    req.signal.addEventListener('abort', () => {
+      t.is(req.signal.reason.code, 'CANCELLED')
+      t.ok(rpc.idle)
+    })
 
-      stream.destroy()
-    },
-    { AbortController }
-  )
+    stream.destroy()
+  })
 
   const req = rpc.request(42)
   const stream = req.createResponseStream().on('error', noop)
@@ -1142,15 +1126,11 @@ test('teardown aborts the handler', (t) => {
 
   const stream = new PassThrough()
 
-  const rpc = new RPC(
-    stream,
-    (req) => {
-      req.signal.addEventListener('abort', () => t.is(req.signal.reason.code, 'CHANNEL_CLOSED'))
+  const rpc = new RPC(stream, (req) => {
+    req.signal.addEventListener('abort', () => t.is(req.signal.reason.code, 'CHANNEL_CLOSED'))
 
-      stream.destroy()
-    },
-    { AbortController }
-  )
+    stream.destroy()
+  })
 
   rpc.request(42).send('ping')
 })
@@ -1160,15 +1140,11 @@ test('teardown aborts a running event handler', (t) => {
 
   const stream = new PassThrough()
 
-  const rpc = new RPC(
-    stream,
-    (event) => {
-      event.signal.addEventListener('abort', () => t.is(event.signal.reason.code, 'CHANNEL_CLOSED'))
+  const rpc = new RPC(stream, (event) => {
+    event.signal.addEventListener('abort', () => t.is(event.signal.reason.code, 'CHANNEL_CLOSED'))
 
-      stream.destroy()
-    },
-    { AbortController }
-  )
+    stream.destroy()
+  })
 
   rpc.event(42).send('ping')
 })
@@ -1178,19 +1154,15 @@ test('teardown aborts a handler that has replied but still runs', (t) => {
 
   const stream = new PassThrough()
 
-  const rpc = new RPC(
-    stream,
-    async (req) => {
-      req.reply('pong')
+  const rpc = new RPC(stream, async (req) => {
+    req.reply('pong')
 
-      req.signal.addEventListener('abort', () => t.is(req.signal.reason.code, 'CHANNEL_CLOSED'))
+    req.signal.addEventListener('abort', () => t.is(req.signal.reason.code, 'CHANNEL_CLOSED'))
 
-      stream.destroy()
+    stream.destroy()
 
-      await new Promise(() => {})
-    },
-    { AbortController }
-  )
+    await new Promise(() => {})
+  })
 
   rpc.request(42).send('ping')
 })
