@@ -1,4 +1,4 @@
-import AbortController, { AbortSignal } from 'bare-abort-controller'
+import { AbortSignal } from 'bare-abort-controller'
 import Buffer, { BufferEncoding } from 'bare-buffer'
 import { Readable, ReadableOptions, Writable, WritableOptions, Duplex } from 'bare-stream'
 
@@ -26,9 +26,9 @@ interface RPCIncomingEvent {
   readonly data: Buffer | null
   /**
    * Aborted when the connection ends while the event is still being handled, with the error it
-   * ended with. `null` unless `RPC` was given an `AbortController`.
+   * ended with.
    */
-  readonly signal: AbortSignal | null
+  readonly signal: AbortSignal
 }
 
 declare class RPCIncomingEvent {
@@ -51,10 +51,9 @@ interface RPCIncomingRequest {
   readonly received: boolean
   /**
    * Aborted when the remote end cancels the request, with the error it cancelled with, or when the
-   * connection ends, with the error it ended with. `null` unless `RPC` was given an
-   * `AbortController`.
+   * connection ends, with the error it ended with.
    */
-  readonly signal: AbortSignal | null
+  readonly signal: AbortSignal
 
   /**
    * Send a reply to the request. `data` may be a buffer or a string encoded using `encoding`.
@@ -278,11 +277,6 @@ interface RPCOptions {
    * `STREAM_OVERFLOW`. Defaults to 16 MiB.
    */
   maxBufferedBytes?: number
-  /**
-   * The `AbortController` class to create the `signal` of each incoming request with. Without it,
-   * `signal` is `null`.
-   */
-  AbortController?: typeof AbortController
 }
 
 interface RPCRequestOptions {

@@ -37,16 +37,12 @@ for (const direction of [s.REQUEST, s.RESPONSE]) {
 
 module.exports = exports = class RPC {
   constructor(stream, onrequest = null, opts = {}) {
-    const {
-      maxFrameSize = DEFAULT_MAX_FRAME_SIZE,
-      maxBufferedBytes = DEFAULT_MAX_BUFFERED_BYTES,
-      AbortController = null
-    } = opts
+    const { maxFrameSize = DEFAULT_MAX_FRAME_SIZE, maxBufferedBytes = DEFAULT_MAX_BUFFERED_BYTES } =
+      opts
 
     this._stream = stream
     this._maxFrameSize = maxFrameSize
     this._maxBufferedBytes = maxBufferedBytes
-    this._AbortController = AbortController
     this._id = 0
 
     this._outgoingRequests = new Map()
