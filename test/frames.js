@@ -303,12 +303,15 @@ test('stream awaiting the remote open closes when the connection fails', async (
 
   const peer = createPeer()
 
-  const stream = peer.rpc.request(1).createRequestStream()
-  stream.on('error', (err) => t.is(err.code, 'INVALID_MESSAGE')).on('close', () => t.pass('closed'))
+  const req = peer.rpc.request(1)
+  const stream = req.createRequestStream()
+  stream.on('close', () => t.absent(stream.errored, 'closed without an error'))
 
   await new Promise(setImmediate)
 
   peer.push(Buffer.from('00000000', 'hex'))
+
+  await t.exception(req.reply(), /INVALID_MESSAGE/)
 })
 
 test('early open of a response stream after its request is kept', (t) => {
@@ -512,7 +515,7 @@ test('request stream the responder never opens is released by the reply', async 
     await closed(stream)
     await drained
 
-    t.alike(errors, fail ? ['E_BOOM'] : [])
+    t.alike(errors, [])
     t.ok(rpc.idle)
   }
 })
@@ -651,7 +654,7 @@ test('request handler throwing after opening a response stream sends no second r
 
   const peer = createPeer({}, (req) => {
     if (req.command === PROBE) return
-    responseStream = req.createResponseStream().on('error', noop)
+    responseStream = req.createResponseStream()
     throw new Error('boom')
   })
 
@@ -659,6 +662,8 @@ test('request handler throwing after opening a response stream sends no second r
 
   await new Promise(setImmediate)
   await closed(responseStream)
+
+  t.absent(responseStream.errored)
 
   const messages = writtenMessages(peer)
 
@@ -962,26 +967,26 @@ test('cancel of a streamed request sends no stream frames', async (t) => {
 test('cancel destroys a response stream of a request without a request stream', async (t) => {
   let req = null
   let stream = null
-  let onerror
+  let onopen
 
-  const errored = new Promise((resolve) => {
-    onerror = resolve
+  const opened = new Promise((resolve) => {
+    onopen = resolve
   })
 
   const peer = createPeer({ AbortController }, (incoming) => {
     req = incoming
-    stream = req.createResponseStream().on('error', onerror)
+    stream = req.createResponseStream()
+    onopen()
   })
 
   peer.push(request(1))
   peer.push(frame({ type: type.CANCEL, id: 1, error }))
 
-  const err = await errored
-
-  t.is(err.message, 'boom')
-  t.is(req.signal.reason, err)
-
+  await opened
   await closed(stream)
+
+  t.absent(stream.errored)
+  t.is(req.signal.reason.message, 'boom')
 
   t.alike(writtenFlags(peer), [s.OPEN])
   t.ok(peer.rpc.idle)
@@ -1290,7 +1295,7 @@ function createPeer(opts = {}, onrequest = noop) {
         onprobe(req.data)
       }
 
-      return typeof onrequest === 'function' ? onrequest(req) : onrequest._onrequest(req)
+      return typeof onrequest === 'function' ? onrequest(req) : onrequest.route(req)
     },
     opts
   )
