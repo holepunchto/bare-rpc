@@ -255,6 +255,17 @@ interface RPCCommandRouter {
    */
   respond(command: number, onrequest: RPCRequestHandler): void
   respond(command: number, opts: RPCRespondOptions, onrequest: RPCRequestHandler): void
+
+  /**
+   * Pass a request or event to the handler registered for its command, as `RPC` does with a router
+   * given as `onrequest`. Use it to route from a function of your own, such as one that picks
+   * between routers.
+   * @param req - The incoming request or event.
+   * @returns a promise that resolves once the handler has finished and the request is answered, or
+   * rejects with what the handler threw, or with an error whose code is `UNKNOWN_COMMAND` for a
+   * request with no handler.
+   */
+  route(req: RPCIncomingRequest | RPCIncomingEvent): Promise<void>
 }
 
 declare class RPCCommandRouter {

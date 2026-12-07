@@ -69,7 +69,7 @@ module.exports = exports = class RPC {
     if (typeof onrequest === 'function') {
       onrequest = onrequest.bind(this)
     } else {
-      onrequest = onrequest._onrequest.bind(onrequest)
+      onrequest = onrequest.route.bind(onrequest)
     }
 
     this._onrequest = onrequest
@@ -164,7 +164,7 @@ module.exports = exports = class RPC {
       // nowhere left to open the stream, so destroy it right away rather than
       // leave it hanging.
       const err = this._requestError(request)
-      if (err !== null) return request._requestStream.destroy(err)
+      if (err !== null) return request._requestStream._abort(err)
 
       this._trackOutgoingRequest(request)
 
@@ -211,7 +211,7 @@ module.exports = exports = class RPC {
       // nowhere left to open the stream, so destroy it right away rather than
       // leave it hanging.
       const err = this._requestError(request)
-      if (err !== null) return request._responseStream.destroy(err)
+      if (err !== null) return request._responseStream._abort(err)
 
       this._outgoingResponses.set(request.id, request)
 
@@ -373,7 +373,7 @@ module.exports = exports = class RPC {
     this._pendingResponses.clear()
     this._unansweredRequests.clear()
 
-    for (const stream of streams) stream.destroy(err)
+    for (const stream of streams) destroyStream(stream, err)
   }
 
   _fail(err) {
@@ -503,7 +503,7 @@ module.exports = exports = class RPC {
       safetyCatch(err)
 
       if (message.id === 0) this._stream.destroy(err)
-      else if (request._responseStream !== null) request._responseStream.destroy(err)
+      else if (request._responseStream !== null) request._responseStream._abort(err)
       else if (!request.sent) this._sendError(request, err)
     } finally {
       this._handling.delete(request)
@@ -560,7 +560,7 @@ module.exports = exports = class RPC {
   _releaseRequestStream(request, err) {
     const stream = request._requestStream
 
-    if (stream !== null && !stream._acknowledged) stream.destroy(err)
+    if (stream !== null && !stream._acknowledged) stream._abort(err)
   }
 
   _oncancel(message) {
@@ -747,8 +747,13 @@ function cancelError(reason) {
 }
 
 function destroyStreams(request, err) {
-  if (request._requestStream !== null) request._requestStream.destroy(err)
-  if (request._responseStream !== null) request._responseStream.destroy(err)
+  if (request._requestStream !== null) destroyStream(request._requestStream, err)
+  if (request._responseStream !== null) destroyStream(request._responseStream, err)
+}
+
+function destroyStream(stream, err) {
+  if (stream instanceof OutgoingStream) stream._abort(err)
+  else stream.destroy(err)
 }
 
 function findStream(message, requests, responses) {

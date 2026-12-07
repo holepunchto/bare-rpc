@@ -299,6 +299,33 @@ test('command router delivers an event to its responder without replying', async
   t.absent(stream.destroyed)
 })
 
+test('command router routes from a function of its own', async (t) => {
+  let router = new RPC.CommandRouter()
+
+  router.respond(42, () => Buffer.from('one'))
+
+  const rpc = new RPC(new PassThrough(), (req) => router.route(req))
+
+  const first = rpc.request(42)
+  first.send()
+
+  t.alike(await first.reply(), Buffer.from('one'))
+
+  router = new RPC.CommandRouter()
+
+  router.respond(43, () => Buffer.from('two'))
+
+  const second = rpc.request(43)
+  second.send()
+
+  t.alike(await second.reply(), Buffer.from('two'))
+
+  const removed = rpc.request(42)
+  removed.send()
+
+  await t.exception(removed.reply(), /UNKNOWN_COMMAND|Unknown command/)
+})
+
 test('no request handler answers requests with an unknown command error', async (t) => {
   const stream = new PassThrough()
   const rpc = new RPC(stream)
@@ -792,7 +819,10 @@ test('destroys in-flight request streams when the underlying stream errors', asy
   const requestStream = req.createRequestStream()
   const error = new Error('boom')
 
-  requestStream.on('error', (err) => t.is(err, error)).on('close', () => t.ok(rpc.idle))
+  requestStream.on('close', () => {
+    t.absent(requestStream.errored)
+    t.ok(rpc.idle)
+  })
 
   stream.destroy(error)
 })
@@ -839,9 +869,10 @@ test('destroys in-flight request streams when the underlying stream closes', asy
   const req = rpc.request(42)
 
   const requestStream = req.createRequestStream()
-  requestStream
-    .on('error', (err) => t.is(err.code, 'CHANNEL_CLOSED'))
-    .on('close', () => t.ok(rpc.idle))
+  requestStream.on('close', () => {
+    t.absent(requestStream.errored)
+    t.ok(rpc.idle)
+  })
 
   stream.destroy()
 })
@@ -922,9 +953,10 @@ test('destroys request streams created after the underlying stream closes', asyn
   const req = rpc.request(42)
 
   const requestStream = req.createRequestStream()
-  requestStream
-    .on('error', (err) => t.is(err.code, 'CHANNEL_CLOSED'))
-    .on('close', () => t.ok(rpc.idle))
+  requestStream.on('close', () => {
+    t.absent(requestStream.errored)
+    t.ok(rpc.idle)
+  })
 })
 
 test('destroys response streams created after the underlying stream closes', async (t) => {
@@ -1061,19 +1093,20 @@ test('cancel destroys the streams of both ends', (t) => {
       .on('data', () => outgoing.cancel())
       .on('close', onclose)
 
-    req
+    const responseStream = req
       .createResponseStream()
-      .on('error', (err) => t.is(err.code, 'CANCELLED'))
+      .on('close', () => t.absent(responseStream.errored))
       .on('close', onclose)
   })
 
   const outgoing = rpc.request(42)
 
-  outgoing
+  const requestStream = outgoing
     .createRequestStream()
-    .on('error', (err) => t.is(err.code, 'CANCELLED'))
+    .on('close', () => t.absent(requestStream.errored))
     .on('close', onclose)
-    .write('foo')
+
+  requestStream.write('foo')
 
   outgoing
     .createResponseStream()
