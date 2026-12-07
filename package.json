@@ -1,6 +1,6 @@
 {
   "name": "bare-rpc",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "description": "librpc ABI compatible RPC for Bare",
   "exports": {
     ".": {
